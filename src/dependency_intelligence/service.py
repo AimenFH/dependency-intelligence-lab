@@ -41,6 +41,8 @@ class DependencyScanner:
         # One limit per scanner, so it also holds across simultaneous scans (DECISIONS.md 1).
         self._package_slots = asyncio.Semaphore(max_concurrent_packages)
         self._flights: SingleFlight[str, DependencyScanResult] = SingleFlight()
+        # Running loads by cache key, so a cancelled waiter can await the one it cancelled.
+        self._loads: dict[str, asyncio.Task[DependencyScanResult]] = {}
 
     async def scan(
         self, dependencies: tuple[DependencyCoordinate, ...] | list[DependencyCoordinate]
@@ -48,7 +50,7 @@ class DependencyScanner:
         """Assess every dependency with bounded concurrency, keeping the requested order."""
         # Leaving the group on cancellation cancels and awaits every package task.
         async with asyncio.TaskGroup() as group:
-            tasks = [group.create_task(self._assess_bounded(item)) for item in dependencies]
+            tasks = [group.create_task(self.assess(item)) for item in dependencies]
         return ProjectScanReport(tuple(task.result() for task in tasks))
 
     async def assess(self, coordinate: DependencyCoordinate) -> DependencyScanResult:
@@ -57,16 +59,34 @@ class DependencyScanner:
         cached = await self._cache.get(key)
         if cached is not None:
             return DependencyScanResult(coordinate, cached, (), CacheStatus.HIT)
-        result, joined = await self._flights.run(key, lambda: self._load(coordinate))
+        try:
+            result, joined = await self._flights.run(key, lambda: self._load(coordinate))
+        except asyncio.CancelledError:
+            # The single-flight cancels a load whose last waiter has left but does not
+            # await it. Wait here so the source calls have unwound before we return.
+            load = self._loads.get(key)
+            if load is not None and load.cancelling():
+                await asyncio.wait({load})
+            raise
         if joined and result.cache_status is CacheStatus.MISS:
             return replace(result, cache_status=CacheStatus.COALESCED)
         return result
 
-    async def _assess_bounded(self, coordinate: DependencyCoordinate) -> DependencyScanResult:
-        async with self._package_slots:
-            return await self.assess(coordinate)
-
     async def _load(self, coordinate: DependencyCoordinate) -> DependencyScanResult:
+        key = coordinate.cache_key
+        task = asyncio.current_task()
+        assert task is not None
+        self._loads[key] = task
+        try:
+            # A package slot is held only while this load works. Callers that wait on
+            # a shared load, or are answered from the cache, do not take one.
+            async with self._package_slots:
+                return await self._load_from_sources(coordinate)
+        finally:
+            if self._loads.get(key) is task:
+                del self._loads[key]
+
+    async def _load_from_sources(self, coordinate: DependencyCoordinate) -> DependencyScanResult:
         key = coordinate.cache_key
         # A load that finished between the caller's cache check and this flight starting
         # has already stored its answer; reuse it instead of calling upstream again.
