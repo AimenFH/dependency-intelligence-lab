@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from collections import OrderedDict
 from collections.abc import Callable
@@ -16,10 +17,11 @@ class AsyncTTLCache[K, V]:
         max_entries: int,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        if ttl_seconds <= 0:
-            raise ValueError("ttl_seconds must be positive")
-        if max_entries <= 0:
-            raise ValueError("max_entries must be positive")
+        # NaN fails every comparison and an infinite TTL never expires, so reject both.
+        if not math.isfinite(ttl_seconds) or ttl_seconds <= 0:
+            raise ValueError("ttl_seconds must be a positive, finite number")
+        if not isinstance(max_entries, int) or max_entries <= 0:
+            raise ValueError("max_entries must be a positive integer")
         self._ttl_seconds = ttl_seconds
         self._max_entries = max_entries
         self._clock = clock
