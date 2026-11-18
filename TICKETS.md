@@ -26,8 +26,9 @@ Of the 11 contract tests, 10 depend on a seam and fail on the starter. Only
 
 ## Tickets
 
-Every ticket owns one production file and one new test file, so no two tickets
-edit the same file. `tests/test_contract.py`, `tests/fakes.py`, `SPEC.md` and
+T1 to T5 each own one production file and one new test file. T6 owns one new
+test file and the two documents, and no production file. No two tickets edit the
+same file. `tests/test_contract.py`, `tests/fakes.py`, `SPEC.md` and
 `checks/readiness.py` are read-only for everyone.
 
 ### T1: PyPI metadata adapter
@@ -131,7 +132,7 @@ edit the same file. `tests/test_contract.py`, `tests/fakes.py`, `SPEC.md` and
     - OSV 503 returns HTTP 200, `partial`, `vulnerabilities: null` and one retryable `osv` failure, and a second scan calls upstream again;
     - a second identical complete scan reports `hit` for every package and makes zero new requests;
     - all sources down returns 503 `failed` with three attributed failures;
-    - a deadline returns 504 `scan_timeout` and the sources observe cancellation;
+  - the deadline case uses gated fake sources behind `create_app`, so the test can count each source starting and being cancelled: it returns 504 `scan_timeout` and the sources observe cancellation;
   - the agent tool gives the same report shape for a valid manifest and rejects an absolute path, a hidden component, another filename and an escaping symlink;
   - the full gate is green: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src tests checks`, `uv run pytest`;
   - runtime evidence is collected against `dependency-fake-upstreams` and pasted into `EVIDENCE.md`.
@@ -170,6 +171,9 @@ before taking the next one.
 | AC-08 deadline and cancellation | T5, T6 | 504 mapping is supplied in `api.py` |
 | AC-09 agent boundary | supplied, T6 | contract test covers only the `../` case |
 | AC-10 engineering quality | T6 | |
+
+The review round adds to these rows: T7 to AC-04, AC-05 and AC-08, T8 to AC-02,
+and T9 to AC-05.
 
 ## Ambiguous contracts
 
@@ -249,9 +253,9 @@ These files are frozen for all ticket owners: `ports.py`, `domain.py`,
 Does every ticket prove an acceptance criterion? Yes. In the coverage table
 every criterion has at least one ticket, and every ticket has a runnable check.
 
-Can people edit without colliding in the same files? Yes. Each ticket has one
-production file and one new test file, and the shared files above are read-only
-or have a single writer.
+Can people edit without colliding in the same files? Yes. T1 to T5 have one
+production file and one new test file each, T6 has its test file and the two
+documents, and the shared files above are read-only or have a single writer.
 
 Are interfaces settled before dependent work begins? The `ports.py` protocols
 and domain records are supplied and stable. A1 to A6 were the only open points
@@ -270,8 +274,93 @@ a focused check.
 | 5 | one each for T1 to T5; the T4 owner also takes T6 |
 
 Assignment used: every ticket has one named owner (see each ticket), and the
-same person acts as integrator. Each ticket was still built on its own branch
-and merged separately in the order above.
+same person acts as integrator. Each ticket's code was still committed on its
+own branch and merged separately in the order above. If the `ticket/*` branches
+are not on the remote, each ticket commit is still reachable as the second
+parent of its merge commit.
+
+## Review round: T7 to T9
+
+After T6 was merged, the merged code and the three documents were reviewed
+against `SPEC.md` again, one area at a time: the adapters, the scanner with the
+cache, and the documents. The review found no failing acceptance criterion. It
+found one throughput problem, one place where the code did less than §5 asks,
+loose validation in two adapters and in the cache constructor, and tests that
+kept passing when the behavior they name was broken on purpose. The three
+tickets below fix those. They touch different files, so they follow the same
+rules as T1 to T6: own branch, one commit, focused check after the merge.
+
+### T7: scanner review fixes
+
+- Owner: Aimen El-Sayed
+- Branch: `ticket/t7-scanner-review`
+- Goal: hold a package slot only while a load works, and return from a cancelled scan only after its source calls have unwound.
+- Owned files: `src/dependency_intelligence/service.py`, `tests/test_scanner.py`
+- Spec and criteria: §5, AC-04, AC-05 (coalesced), AC-08
+- Findings addressed:
+  - a caller waiting on another caller's load held a slot, so two scans of one slow package could block an unrelated package at a limit of 2;
+  - at a limit of 1, two simultaneous identical scans reported `miss` and `hit`, where AC-05 expects `miss` and `coalesced`;
+  - a cancelled scan returned while the shared load's source calls were still cleaning up, although §5 says "cancels and awaits".
+- Acceptance:
+  - the slot is taken inside the shared load, after the cache re-check, and callers that wait or are served from the cache take none;
+  - two simultaneous identical scans at a limit of 1 report `miss` and `coalesced` with one call per source;
+  - a waiter whose cancellation cancels the load awaits that load before it re-raises, and `singleflight.py` stays unchanged;
+  - cancelling a scan with packages still queued for a slot leaves the scanner usable.
+- Focused check: `uv run pytest -m orchestration`
+- Dependencies: Decisions 1 and 2 are revised first.
+- Commit: `Hold package slots per load and await cancelled loads`
+
+### T8: adapter review fixes
+
+- Owner: Aimen El-Sayed
+- Branch: `ticket/t8-adapter-review`
+- Goal: stop free-text fields from passing through unchecked, and make the adapter tests fail when the documented behavior breaks.
+- Owned files: `src/dependency_intelligence/sources/pypi.py`, `src/dependency_intelligence/sources/deps_dev.py`, `tests/test_source_pypi.py`, `tests/test_source_osv.py`, `tests/test_source_deps_dev.py`. This ticket has two production files. No other open ticket touches either of them.
+- Spec and criteria: §4.1, §4.2, §4.3, AC-02
+- Findings addressed:
+  - PyPI `requires_python` of `""` or blanks was reported as a requirement, while `null` was reported as none;
+  - a PyPI answer naming another package was accepted, although deps.dev answers are checked (Decision 6);
+  - a deps.dev `publishedAt` that is not a timestamp was returned as data;
+  - the OSV tests passed with a page limit of 5000, with a follow-up request that dropped the package, and with an empty page token treated as a real one.
+- Acceptance:
+  - PyPI returns `None` for an empty or blank `requires_python`, and `invalid_response` when `info.name` is present and is not the requested package after normalization;
+  - deps.dev returns `invalid_response` for a `publishedAt` that does not parse as an ISO 8601 timestamp;
+  - the OSV tests assert the full body of the follow-up request, that five pages succeed, that the sixth page is never requested, and that an empty token ends the result;
+  - `sources/osv.py` is not changed.
+- Focused check: `uv run pytest -m sources`
+- Dependencies: Decision 7 is recorded first.
+- Commit: `Validate free-text adapter fields and pin the OSV page limit`
+
+### T9: cache review fixes
+
+- Owner: Aimen El-Sayed
+- Branch: `ticket/t9-cache-review`
+- Goal: reject bounds the cache cannot honor, and pin the cache behavior the tests did not check.
+- Owned files: `src/dependency_intelligence/cache.py`, `tests/test_cache.py`
+- Spec and criteria: §6, AC-05 (expiry and eviction)
+- Findings addressed:
+  - `ttl_seconds=nan` or `inf` gave entries that never expire, and `max_entries=nan` gave an unbounded cache (reachable only by building the cache directly, since `Settings` validates its input);
+  - the tests passed when a rewritten key was not moved to most recently used, when an expired entry was left in place by a read, and with a wall clock as the default.
+- Acceptance:
+  - the constructor raises `ValueError` for a TTL that is not finite and positive, and for a capacity that is not a positive integer;
+  - tests cover the three behaviors above.
+- Focused check: `uv run pytest -m cache`
+- Dependencies: Decision 8 is recorded first.
+- Commit: `Reject non-finite cache bounds and pin LRU and clock behavior`
+
+### Merge order for the review round
+
+8. Plan (integrator): commit this section and the revised and new decisions.
+9. T7 scanner review.
+10. T8 adapter review.
+11. T9 cache review.
+12. Integrator: run the full gate and the fixture scenarios again, then update `EVIDENCE.md`.
+
+### What the review left alone
+
+- `test_concurrent_writers_never_exceed_capacity` cannot fail if the cache lock is removed, because `put` never suspends and asyncio runs the writers one after another. The lock is kept as a guard for a later change that awaits inside the cache. No honest test for it exists today.
+- An error raised by the cache port itself leaves `scan()` as an `ExceptionGroup`, and the API answers 500. The supplied cache does not raise, so this was not changed.
+- Decision 4's second cache check cannot be reached with the supplied cache and single-flight (see the decision). It stays as a guard.
 
 ## Environment note (readiness)
 
