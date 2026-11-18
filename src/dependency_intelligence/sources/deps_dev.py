@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from urllib.parse import quote
 
 from packaging.version import Version
@@ -60,6 +61,16 @@ class DepsDevClient:
         data = await self._http.request_json(self.service_name, "GET", url)
         metadata = parse_response(DepsMetadata, data, self.service_name)
         self._require_coordinate(metadata.version_key, coordinate)
+        if metadata.published_at is not None:
+            try:
+                datetime.fromisoformat(metadata.published_at)
+            except ValueError:
+                raise SourceRequestError(
+                    self.service_name,
+                    FailureKind.INVALID_RESPONSE,
+                    "response carried an unreadable publication timestamp",
+                    retryable=False,
+                ) from None
         return metadata
 
     async def _fetch_graph(self, url: str, coordinate: DependencyCoordinate) -> DepsGraph:

@@ -103,6 +103,8 @@ async def test_deps_dev_accepts_an_equivalent_spelling_of_the_same_coordinate() 
         (METADATA, {"nodes": [node("SELF")], "error": "graph was truncated"}),
         (METADATA, {"nodes": [node("SELF"), node("DIRECT", "a", errors=["unresolved"])]}),
         (METADATA, {"nodes": [node("SELF", "other")]}),
+        ({**METADATA, "publishedAt": "yesterday"}, GRAPH),
+        ({**METADATA, "publishedAt": ""}, GRAPH),
     ],
 )
 async def test_deps_dev_untrustworthy_answers_are_attributed_invalid_responses(
