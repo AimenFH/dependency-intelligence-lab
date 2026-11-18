@@ -153,6 +153,59 @@ async def test_package_limit_holds_across_simultaneous_scans() -> None:
     assert source.peak == 2
 
 
+@dataclass
+class HeldMetadataSource:
+    """Blocks the package named "held" until released; every other package answers at once."""
+
+    release: asyncio.Event = field(default_factory=asyncio.Event)
+    started: list[str] = field(default_factory=list)
+
+    service_name = ServiceName.PYPI
+
+    async def fetch_metadata(self, coordinate: DependencyCoordinate) -> PackageMetadata:
+        self.started.append(coordinate.name)
+        if coordinate.name == "held":
+            await self.release.wait()
+        return PackageMetadata("2.0.0", None)
+
+
+async def test_waiting_on_a_shared_load_does_not_hold_a_package_slot() -> None:
+    source = HeldMetadataSource()
+    scanner = DependencyScanner(
+        metadata_source=source,
+        vulnerability_source=FakeVulnerabilitySource(),
+        supply_chain_source=FakeSupplyChainSource(),
+        cache=MemoryCache(),
+        max_concurrent_packages=2,
+    )
+    held = DependencyCoordinate("held", "1.0")
+    first = asyncio.create_task(scanner.scan([held]))
+    second = asyncio.create_task(scanner.scan([held]))
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert source.started == ["held"]
+
+    # One load is running for two waiters, so the second slot must still be free.
+    other = await asyncio.wait_for(scanner.scan([DependencyCoordinate("other", "1.0")]), timeout=1)
+    assert other.status is ScanStatus.COMPLETE
+
+    source.release.set()
+    statuses = sorted(
+        report.results[0].cache_status.value for report in (await first, await second)
+    )
+    assert statuses == ["coalesced", "miss"]
+    assert source.started.count("held") == 1
+
+
+async def test_simultaneous_identical_scans_coalesce_at_a_limit_of_one() -> None:
+    metadata = FakeMetadataSource()
+    scanner = build(metadata, max_concurrent_packages=1)
+    reports = await asyncio.gather(scanner.scan([DEMO]), scanner.scan([DEMO]))
+    statuses = sorted(report.results[0].cache_status.value for report in reports)
+    assert statuses == ["coalesced", "miss"]
+    assert metadata.calls == 1
+
+
 async def test_order_follows_the_request_not_completion() -> None:
     source = TrackingMetadataSource(delays={"slow": 0.03, "fast": 0.0})
     scanner = scanner_tracking(source, limit=8)
@@ -175,11 +228,70 @@ async def test_cancelling_a_scan_cancels_every_running_source_call() -> None:
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
-    for _ in range(5):
-        if gate.cancelled == 6:
-            break
-        await asyncio.sleep(0)
     assert gate.cancelled == 6
+
+
+@dataclass
+class SlowToUnwindMetadataSource:
+    """Needs several event-loop steps to clean up after it is cancelled."""
+
+    started: asyncio.Event = field(default_factory=asyncio.Event)
+    unwound: bool = False
+
+    service_name = ServiceName.PYPI
+
+    async def fetch_metadata(self, coordinate: DependencyCoordinate) -> PackageMetadata:
+        self.started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            for _ in range(20):
+                await asyncio.sleep(0)
+            self.unwound = True
+            raise
+        raise AssertionError("unreachable")
+
+
+async def test_a_cancelled_scan_returns_only_after_its_source_calls_have_unwound() -> None:
+    source = SlowToUnwindMetadataSource()
+    scanner = DependencyScanner(
+        metadata_source=source,
+        vulnerability_source=FakeVulnerabilitySource(),
+        supply_chain_source=FakeSupplyChainSource(),
+        cache=MemoryCache(),
+    )
+    task = asyncio.create_task(scanner.scan([DEMO]))
+    await asyncio.wait_for(source.started.wait(), timeout=1)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert source.unwound
+
+
+async def test_cancelling_a_scan_with_queued_packages_frees_the_slot() -> None:
+    gate = StartGate(3)
+    metadata = FakeMetadataSource(gate=gate)
+    scanner = build(
+        metadata,
+        FakeVulnerabilitySource(gate=gate),
+        FakeSupplyChainSource(gate=gate),
+        max_concurrent_packages=1,
+    )
+    task = asyncio.create_task(
+        scanner.scan(
+            [DependencyCoordinate("running", "1.0"), DependencyCoordinate("queued", "1.0")]
+        )
+    )
+    await asyncio.wait_for(gate.all_started.wait(), timeout=1)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert gate.cancelled == 3
+    assert metadata.calls == 1  # the queued package never reached a source
+
+    gate.release.set()
+    report = await asyncio.wait_for(scanner.scan([DEMO]), timeout=1)
+    assert report.status is ScanStatus.COMPLETE
 
 
 async def test_cancelling_one_waiter_keeps_the_shared_load_running() -> None:
