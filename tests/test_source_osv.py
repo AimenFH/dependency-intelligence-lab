@@ -79,8 +79,42 @@ async def test_osv_follows_result_pages_before_merging() -> None:
         {"vulns": [{"id": "GHSA-1", "aliases": ["CVE-1"]}], "next_page_token": "page-2"},
         {"vulns": [{"id": "PYSEC-1", "aliases": ["CVE-1"]}]},
     )
-    assert [body.get("page_token") for body in bodies] == [None, "page-2"]
+    query = {"package": {"name": "demo-package", "ecosystem": "PyPI"}, "version": "1.0"}
+    assert bodies == [query, {**query, "page_token": "page-2"}]
     assert advisories == (Vulnerability("GHSA-1", ("CVE-1", "PYSEC-1"), None),)
+
+
+def page(number: int, *, last: bool = False) -> dict[str, Any]:
+    body: dict[str, Any] = {"vulns": [{"id": f"GHSA-{number}"}]}
+    return body if last else {**body, "next_page_token": f"page-{number + 1}"}
+
+
+async def test_osv_accepts_exactly_the_supported_number_of_pages() -> None:
+    advisories, bodies = await fetch(page(1), page(2), page(3), page(4), page(5, last=True))
+    assert len(bodies) == 5
+    assert [advisory.identifier for advisory in advisories] == [f"GHSA-{n}" for n in range(1, 6)]
+
+
+async def test_osv_stops_asking_after_the_page_limit() -> None:
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json=page(len(bodies)))
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        source = OSVClient(JsonHttpClient(client, max_attempts=1), base_url="https://fixture")
+        with pytest.raises(SourceRequestError) as captured:
+            await source.fetch_vulnerabilities(DependencyCoordinate("demo", "1.0"))
+    assert len(bodies) == 5
+    assert captured.value.failure.kind is FailureKind.INVALID_RESPONSE
+    assert "GHSA" not in captured.value.failure.detail
+
+
+async def test_osv_treats_an_empty_page_token_as_the_last_page() -> None:
+    advisories, bodies = await fetch({"vulns": [{"id": "GHSA-1"}], "next_page_token": ""})
+    assert len(bodies) == 1
+    assert advisories == (Vulnerability("GHSA-1", (), None),)
 
 
 @pytest.mark.parametrize(

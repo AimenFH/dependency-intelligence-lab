@@ -34,10 +34,25 @@ async def test_pypi_requests_the_normalized_name_and_translates_the_answer() -> 
     assert metadata.requires_python == ">=3.9"
 
 
-@pytest.mark.parametrize("info", [{"version": "2.0"}, {"version": "2.0", "requires_python": None}])
+@pytest.mark.parametrize(
+    "info",
+    [
+        {"version": "2.0"},
+        {"version": "2.0", "requires_python": None},
+        {"version": "2.0", "requires_python": ""},
+        {"version": "2.0", "requires_python": "  "},
+    ],
+)
 async def test_pypi_accepts_an_absent_python_requirement(info: dict[str, Any]) -> None:
     metadata, _ = await fetch({"info": info})
     assert metadata.requires_python is None
+
+
+async def test_pypi_accepts_the_requested_package_under_another_spelling() -> None:
+    metadata, _ = await fetch(
+        {"info": {"name": "Demo.Package", "version": "2.0"}}, name="demo-package"
+    )
+    assert metadata.latest_version == "2.0"
 
 
 @pytest.mark.parametrize(
@@ -48,6 +63,8 @@ async def test_pypi_accepts_an_absent_python_requirement(info: dict[str, Any]) -
         {"info": {"version": ""}},
         {"info": {"version": "not a version"}},
         {"info": {"version": 2}},
+        {"info": {"name": "another-package", "version": "2.0"}},
+        {"info": {"name": 7, "version": "2.0"}},
         ["not", "an", "object"],
     ],
 )
