@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Awaitable, Hashable
+from collections import OrderedDict
+from typing import TypeVar, Tuple, Optional
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
 
 
 class AsyncTTLCache[K, V]:
@@ -21,15 +27,35 @@ class AsyncTTLCache[K, V]:
         self._ttl_seconds = ttl_seconds
         self._max_entries = max_entries
         self._clock = clock
+        self._cache: OrderedDict[K, Tuple[V, float]] = OrderedDict()
+        self._lock = asyncio.Lock()
 
-    async def get(self, key: K) -> V | None:
+    async def get(self, key: K) -> Optional[V]:
         """Implement concurrency-safe hit, expiry, and LRU access behavior."""
-        raise NotImplementedError("TODO: implement cache reads")
+        async with self._lock:
+            if key not in self._cache:
+                return None
+            value, inserted_at = self._cache[key]
+            if self._clock() >= inserted_at + self._ttl_seconds:
+                del self._cache[key]
+                return None
+            self._cache.move_to_end(key)
+            return value
 
     async def put(self, key: K, value: V) -> None:
         """Implement insertion-time TTL and bounded LRU eviction."""
-        raise NotImplementedError("TODO: implement cache writes")
+        async with self._lock:
+            if key in self._cache:
+                del self._cache[key]
+            self._cache[key] = (value, self._clock())
+            if len(self._cache) > self._max_entries:
+                self._cache.popitem(last=False)
 
     async def size(self) -> int:
         """Return the number of live entries after removing expired entries."""
-        raise NotImplementedError("TODO: implement cache size")
+        async with self._lock:
+            current_time = self._clock()
+            while self._cache and current_time >= self._cache.peekitem(0)[1] + self._ttl_seconds:
+                expired_key, _ = self._cache.peekitem(0)
+                del self._cache[expired_key]
+            return len(self._cache)

@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from dependency_intelligence.domain import (
     DependencyCoordinate,
     ServiceName,
     SupplyChainInformation,
 )
 from dependency_intelligence.http import JsonHttpClient
+from dependency_intelligence.upstream_models import (
+    DepsMetadata,
+    DepsGraph,
+    parse_response,
+)
 
 
 class DepsDevClient:
@@ -19,4 +26,23 @@ class DepsDevClient:
 
     async def fetch_supply_chain(self, coordinate: DependencyCoordinate) -> SupplyChainInformation:
         """Implement SPEC 4.3 and AC-02/03 with concurrent endpoint calls."""
-        raise NotImplementedError("TODO: implement the deps.dev adapter")
+        metadata_url = f"{self._base_url}/v3/systems/PYPI/packages/{coordinate.name}/versions/{coordinate.version}"
+        graph_url = f"{metadata_url}:dependencies"
+
+        tasks = [
+            self._http.request_json(self.service_name, "GET", metadata_url),
+            self._http.request_json(self.service_name, "GET", graph_url),
+        ]
+
+        metadata_data, graph_data = await asyncio.gather(*tasks)
+
+        metadata = parse_response(DepsMetadata, metadata_data, self.service_name)
+        graph = parse_response(DepsGraph, graph_data, self.service_name)
+
+        direct_dependency_count = sum(1 for node in graph.nodes if node.relation == "DIRECT")
+
+        return SupplyChainInformation(
+            licenses=tuple(metadata.licenses),
+            direct_dependency_count=direct_dependency_count,
+            published_at=metadata.published_at,
+        )
