@@ -46,7 +46,7 @@ Full gate on this branch:
 | --- | --- |
 | `uv run pytest` | 7 failed, 8 passed |
 | `uv run mypy src tests checks` | 8 errors in 2 files |
-| `uv run ruff check .` | errors, 13 of them auto-fixable |
+| `uv run ruff check .` | 13 errors, 10 of them auto-fixable |
 
 For comparison, `main` passes all four gate commands with 111 tests.
 
