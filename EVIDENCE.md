@@ -52,6 +52,32 @@ machine. Following the README, this is recorded as an environment failure. The
 chat check and the `greet.py` edit from the guide were not run, Aider wrote no
 code in this repository, and Pi is not installed.
 
+A separate run with Aider and a local Ollama model was made after acceptance,
+to see what the course's own harness setup produces on this machine. It started
+from the untouched starter `8970f5d` on the branch `ollama/aider-run` and is not
+merged into `main`. Each of the five seams got one first attempt and up to two
+more rounds in which the mypy, ruff and pytest output was given back to the
+model. The prompts were written and the runs started from the Claude Code
+session. The code on that branch is Aider's output, unedited.
+
+```text
+aider 0.86.2, ollama 0.40.18, model qwen2.5-coder:7b, edit format whole
+
+T4 cache      still failing after 3 rounds (calls OrderedDict.peekitem, which does not exist)
+T1 PyPI       still failing after 3 rounds (tests pass, lint error left)
+T2 OSV        passed after 2 rounds
+T3 deps.dev   still failing after 3 rounds (tests pass, lint error left)
+T5 scanner    still failing after 3 rounds (changed the signature of assess())
+
+uv run pytest   7 failed, 8 passed   (starter: 10 failed, 5 passed)
+uv run mypy     Found 8 errors in 2 files
+```
+
+`qwen2.5-coder:14b` was tried first. On 16 GB of memory its first request timed
+out after 600 seconds, so the 7b model was used. The result does not pass the
+quality gate, so `main` keeps the implementation described in the rest of this
+file.
+
 ## Quality gate
 
 | Command | Exit | Concise result |
