@@ -1,0 +1,5 @@
+Implement PyPIClient.fetch_metadata in src/dependency_intelligence/sources/pypi.py.
+- Call the supplied HTTP client: await self._http.request_json(self.service_name, "GET", url) with url = "{base_url}/pypi/{coordinate.name}/json".
+- Validate the returned JSON with the supplied parse_response(PyPIResponse, data, self.service_name) from dependency_intelligence.upstream_models. It raises the correct invalid_response error by itself.
+- Return PackageMetadata(latest_version=..., requires_python=...) built from the validated info object. requires_python may be None.
+Do not catch exceptions. Do not edit any other file. Keep strict type hints.

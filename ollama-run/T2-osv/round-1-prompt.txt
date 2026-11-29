@@ -1,0 +1,5 @@
+Implement OSVClient.fetch_vulnerabilities in src/dependency_intelligence/sources/osv.py.
+- POST to "{base_url}/v1/query" with: await self._http.request_json(self.service_name, "POST", url, json={"package": {"name": coordinate.name, "ecosystem": coordinate.ecosystem}, "version": coordinate.version}).
+- Validate the JSON with parse_response(OSVResponse, data, self.service_name) from dependency_intelligence.upstream_models. A missing "vulns" field is a valid empty answer.
+- Convert each entry to Vulnerability(entry.id, tuple(entry.aliases), entry.summary) and return merge_advisories(list_of_them) from dependency_intelligence.advisories, which merges alias chains.
+Do not catch exceptions. Do not edit any other file. Keep strict type hints.

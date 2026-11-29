@@ -1,0 +1,10 @@
+Implement the three TODO methods of AsyncTTLCache in src/dependency_intelligence/cache.py.
+Requirements:
+- concurrency-safe: guard state with an asyncio.Lock;
+- use the injected clock (self._clock);
+- expiry is fixed at insertion and is NOT refreshed by reads;
+- an entry is expired once self._clock() >= inserted_at + ttl_seconds, and an expired entry is removed and reported as None;
+- a successful read marks the entry most recently used;
+- when more than max_entries are stored, evict the least recently used entry;
+- size() returns the number of live entries after removing expired ones.
+Keep the constructor signature, keep strict type hints, use only the standard library (collections.OrderedDict is fine). Do not edit any other file.

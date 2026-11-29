@@ -1,0 +1,31 @@
+Your last version of this file still fails the checks below. Fix exactly these problems and change nothing else. Use only names that exist in the Python standard library and in the files you were shown.
+
+mypy:
+src/dependency_intelligence/service.py:55: error: Argument 1 to "append" of "list" has incompatible type "Task[DependencyScanResult]"; expected "DependencyScanResult"  [arg-type]
+src/dependency_intelligence/service.py:55: note: Maybe you forgot to use "await"?
+Found 1 error in 1 file (checked 1 source file)
+
+ruff:
+src/dependency_intelligence/service.py:6:29: F401 [*] `collections.abc.Callable` imported but unused
+src/dependency_intelligence/service.py:6:39: F401 [*] `collections.abc.Coroutine` imported but unused
+src/dependency_intelligence/service.py:7:25: F401 [*] `dataclasses.dataclass` imported but unused
+src/dependency_intelligence/service.py:8:1: UP035 `typing.Tuple` is deprecated, use `tuple` instead
+src/dependency_intelligence/service.py:8:20: F401 [*] `typing.Any` imported but unused
+src/dependency_intelligence/service.py:8:25: F401 [*] `typing.Optional` imported but unused
+src/dependency_intelligence/service.py:8:35: F401 [*] `typing.Tuple` imported but unused
+src/dependency_intelligence/service.py:19:5: F401 [*] `.domain.UpdateStatus` imported but unused
+Found 8 errors.
+[*] 7 fixable with `--fix`.
+
+pytest:
+...F
+=================================== FAILURES ===================================
+____________________ test_three_sources_start_concurrently _____________________
+tests/test_contract.py:193: in test_three_sources_start_concurrently
+    task = asyncio.create_task(scanner.assess(DependencyCoordinate("demo", "1.0")))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: DependencyScanner.assess() missing 1 required positional argument: 'semaphore'
+=========================== short test summary info ============================
+FAILED tests/test_contract.py::test_three_sources_start_concurrently - TypeEr...
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 3 passed in 0.37s

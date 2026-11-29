@@ -1,0 +1,19 @@
+Your last version of this file still fails the checks below. Fix exactly these problems and change nothing else. Use only names that exist in the Python standard library and in the files you were shown.
+
+mypy:
+src/dependency_intelligence/cache.py:58: error: "OrderedDict[K, tuple[V, float]]" has no attribute "peekitem"  [attr-defined]
+src/dependency_intelligence/cache.py:59: error: "OrderedDict[K, tuple[V, float]]" has no attribute "peekitem"  [attr-defined]
+Found 2 errors in 1 file (checked 1 source file)
+
+ruff:
+src/dependency_intelligence/cache.py:3:1: I001 [*] Import block is un-sorted or un-formatted
+src/dependency_intelligence/cache.py:7:39: F401 [*] `collections.abc.Awaitable` imported but unused
+src/dependency_intelligence/cache.py:9:1: UP035 `typing.Tuple` is deprecated, use `tuple` instead
+src/dependency_intelligence/cache.py:30:37: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+src/dependency_intelligence/cache.py:33:36: UP045 [*] Use `X | None` for type annotations
+Found 5 errors.
+[*] 4 fixable with `--fix`.
+
+pytest:
+.                                                                        [100%]
+1 passed, 10 deselected in 0.33s

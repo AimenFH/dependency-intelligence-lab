@@ -1,0 +1,23 @@
+t4 round 1: 6 checker error lines; 1 passed, 10 deselected in 0.38s
+t4 round 2: 4 checker error lines; 1 passed, 10 deselected in 0.33s
+t4 round 3: 4 checker error lines; 1 passed, 10 deselected in 0.37s
+t4: STILL FAILING after 3 rounds
+t1 round 1: 1 checker error lines; 4 passed in 0.09s
+t1 round 2: 1 checker error lines; 4 passed in 0.08s
+t1 round 3: 1 checker error lines; 4 passed in 0.09s
+t1: STILL FAILING after 3 rounds
+t2 round 1: 1 checker error lines; 4 passed in 0.08s
+t2: PASS after 2 round(s)
+t3 round 1: 1 checker error lines; 2 passed, 9 deselected in 0.35s
+t3 round 2: 1 checker error lines; 2 passed, 9 deselected in 0.34s
+t3 round 3: 1 checker error lines; 2 passed, 9 deselected in 0.31s
+t3: STILL FAILING after 3 rounds
+t5 round 1: 10 checker error lines; 1 failed, 3 passed in 0.35s
+t5 round 2: 3 checker error lines; 1 failed, 3 passed in 0.37s
+t5 round 3: 1 checker error lines; 1 failed, 3 passed in 0.38s
+t5: STILL FAILING after 3 rounds
+--- full gate
+[*] 13 fixable with `--fix`.
+Found 8 errors in 2 files (checked 26 source files)
+7 failed, 8 passed in 0.49s
+DONE

@@ -1,0 +1,16 @@
+Implement DependencyScanner.scan and DependencyScanner.assess in src/dependency_intelligence/service.py.
+
+assess(coordinate):
+- key = coordinate.cache_key. If await self._cache.get(key) returns an assessment, return DependencyScanResult(coordinate, cached, (), CacheStatus.HIT).
+- Otherwise share one in-flight load per key using the supplied SingleFlight class: create self._flights = SingleFlight() in __init__, then result, joined = await self._flights.run(key, lambda: self._load(coordinate)). If joined is True return the same result with cache_status CacheStatus.COALESCED (dataclasses.replace).
+- _load(coordinate) starts the three source calls at the same time (asyncio.TaskGroup or asyncio.gather): self._metadata_source.fetch_metadata, self._vulnerability_source.fetch_vulnerabilities, self._supply_chain_source.fetch_supply_chain.
+- A source that raises SourceRequestError is a failure: use error.failure (a SourceFailure). The other sources must still be used.
+- If all three failed: return DependencyScanResult(coordinate, None, failures, CacheStatus.MISS).
+- Otherwise build PackageAssessment(coordinate=coordinate, metadata=..., vulnerabilities=..., supply_chain=...) with None for each failed source, and call await self._cache.put(key, assessment) ONLY when assessment.complete is True. Return DependencyScanResult(coordinate, assessment, failures, CacheStatus.MISS).
+
+scan(dependencies):
+- Assess every dependency concurrently, but never more than self._max_concurrent_packages at once (asyncio.Semaphore).
+- Return ProjectScanReport(tuple_of_results) in the same order as the input.
+- If the scan is cancelled, the running tasks must be cancelled too (asyncio.TaskGroup does this).
+
+Do not edit any other file. Keep strict type hints.

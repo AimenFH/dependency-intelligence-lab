@@ -1,0 +1,13 @@
+Your last version of this file still fails the checks below. Fix exactly these problems and change nothing else. Use only names that exist in the Python standard library and in the files you were shown.
+
+mypy:
+Success: no issues found in 1 source file
+
+ruff:
+src/dependency_intelligence/sources/osv.py:8:53: F401 [*] `dependency_intelligence.upstream_models.OSVEntry` imported but unused
+Found 1 error.
+[*] 1 fixable with `--fix`.
+
+pytest:
+....                                                                     [100%]
+4 passed in 0.08s

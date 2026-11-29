@@ -1,0 +1,24 @@
+mypy:
+Success: no issues found in 1 source file
+
+ruff:
+src/dependency_intelligence/service.py:6:25: F401 [*] `dataclasses.dataclass` imported but unused
+src/dependency_intelligence/service.py:7:1: UP035 `typing.Tuple` is deprecated, use `tuple` instead
+src/dependency_intelligence/service.py:7:20: F401 [*] `typing.Any` imported but unused
+src/dependency_intelligence/service.py:7:25: F401 [*] `typing.Tuple` imported but unused
+src/dependency_intelligence/service.py:18:5: F401 [*] `.domain.UpdateStatus` imported but unused
+Found 5 errors.
+[*] 4 fixable with `--fix`.
+
+pytest:
+...F
+=================================== FAILURES ===================================
+____________________ test_three_sources_start_concurrently _____________________
+tests/test_contract.py:193: in test_three_sources_start_concurrently
+    task = asyncio.create_task(scanner.assess(DependencyCoordinate("demo", "1.0")))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: DependencyScanner.assess() missing 1 required positional argument: 'semaphore'
+=========================== short test summary info ============================
+FAILED tests/test_contract.py::test_three_sources_start_concurrently - TypeEr...
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 3 passed in 0.38s

@@ -1,0 +1,26 @@
+The file has these checker errors. Fix them without changing behavior that already works. collections.OrderedDict has no peekitem method; iterate over the items to find expired entries instead. Keep strict type hints.
+
+mypy output:
+src/dependency_intelligence/cache.py:26: error: Syntax error in type annotation  [syntax]
+src/dependency_intelligence/cache.py:26: note: Suggestion: Use Tuple[T1, ..., Tn] instead of (T1, ..., Tn)
+src/dependency_intelligence/cache.py:39: error: Returning Any from function declared to return "V | None"  [no-any-return]
+src/dependency_intelligence/cache.py:54: error: "OrderedDict[K, Any]" has no attribute "peekitem"  [attr-defined]
+src/dependency_intelligence/cache.py:55: error: "OrderedDict[K, Any]" has no attribute "peekitem"  [attr-defined]
+Found 4 errors in 1 file (checked 1 source file)
+
+ruff output:
+6 | | import time
+7 | | from collections.abc import Callable
+8 | | from collections import OrderedDict
+  | |___________________________________^
+help: Organize imports
+  |
+6 | import time
+7 + from collections import OrderedDict
+8 | from collections.abc import Callable
+  - from collections import OrderedDict
+9 |
+  |
+
+Found 1 error.
+[*] 1 fixable with `--fix`.

@@ -1,0 +1,9 @@
+mypy:
+Success: no issues found in 1 source file
+
+ruff:
+All checks passed!
+
+pytest:
+....                                                                     [100%]
+4 passed in 0.10s

@@ -1,0 +1,8 @@
+Implement DepsDevClient.fetch_supply_chain in src/dependency_intelligence/sources/deps_dev.py.
+- Two GET requests through await self._http.request_json(self.service_name, "GET", url):
+  metadata url = "{base_url}/v3/systems/PYPI/packages/{coordinate.name}/versions/{coordinate.version}"
+  graph url = the same url followed by ":dependencies"
+- The two requests MUST run concurrently (start both before awaiting either), for example with asyncio.gather or asyncio.TaskGroup.
+- Validate with parse_response(DepsMetadata, data, self.service_name) and parse_response(DepsGraph, data, self.service_name) from dependency_intelligence.upstream_models.
+- Return SupplyChainInformation(licenses=tuple(metadata.licenses), direct_dependency_count=<number of graph nodes whose relation == "DIRECT">, published_at=metadata.published_at).
+Do not edit any other file. Keep strict type hints.

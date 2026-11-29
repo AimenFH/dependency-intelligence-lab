@@ -1,0 +1,14 @@
+Your last version of this file still fails the checks below. Fix exactly these problems and change nothing else. Use only names that exist in the Python standard library and in the files you were shown.
+
+mypy:
+Success: no issues found in 1 source file
+
+ruff:
+src/dependency_intelligence/sources/deps_dev.py:3:1: I001 [*] Import block is un-sorted or un-formatted
+src/dependency_intelligence/sources/deps_dev.py:29:101: E501 Line too long (115 > 100)
+Found 2 errors.
+[*] 1 fixable with `--fix`.
+
+pytest:
+..                                                                       [100%]
+2 passed, 9 deselected in 0.35s
