@@ -27,12 +27,30 @@ in the lab zip had been built on another machine. Installing `uv` and running
 is expected to have failing acceptance tests.
 
 One harness was used for the whole lab: Claude Code, a commercial harness under
-a personal subscription, which `HANDOUT.md` permits. Aider and Pi are not
-installed on this machine. The FH Lion API from the course setup guides was not
-configured, because no Lion API key was available. No harness was switched
-during the lab. The review round ran in the same harness, with three read-only
-review passes working in parallel on the adapters, the scanner with the cache,
-and the documents.
+a personal subscription, which `HANDOUT.md` permits. While the lab was
+implemented, Aider and Pi were not installed on this machine and no Lion API
+key was available, so the FH Lion API from the course setup guides was not
+configured. No harness was switched during the lab. The review round ran in the
+same harness, with three read-only review passes working in parallel on the
+adapters, the scanner with the cache, and the documents.
+
+After the repository was finished, the Aider setup guide was followed as far as
+this network allows. Aider is installed and a personal Lion key is saved outside
+the repository, but the Lion server could not be reached:
+
+```text
+$ aider --version
+aider 0.86.2
+
+$ curl --fail-with-body --silent --show-error "$OPENAI_BASE_URL/models" -H "Authorization: Bearer $LION_API_KEY"
+curl: (6) Could not resolve host: lion.aida.cs.technikum-wien.at
+```
+
+`www.technikum-wien.at` resolves from the same network, so the Lion host is
+probably visible only inside the FH network, and no VPN is set up on this
+machine. Following the README, this is recorded as an environment failure. The
+chat check and the `greet.py` edit from the guide were not run, Aider wrote no
+code in this repository, and Pi is not installed.
 
 ## Quality gate
 
